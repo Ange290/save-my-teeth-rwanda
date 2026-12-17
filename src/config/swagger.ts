@@ -9,7 +9,14 @@ const options: swaggerJsdoc.Options = {
       description:
         'A REST API platform connecting patients with dental clinics and dentists in Rwanda. Supports appointment guidance, second opinions, and dental education.',
     },
-    servers: [{ url: 'http://localhost:5000' }],
+    servers: [
+      {
+        url: process.env.NODE_ENV === 'production'
+          ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+          : 'http://localhost:5000',
+        description: process.env.NODE_ENV === 'production' ? 'Production server' : 'Local development',
+      },
+    ],
     components: {
       securitySchemes: {
         bearerAuth: {
