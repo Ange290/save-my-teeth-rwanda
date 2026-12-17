@@ -12,7 +12,7 @@ const options: swaggerJsdoc.Options = {
     servers: [
       {
         url: process.env.NODE_ENV === 'production'
-          ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+          ? 'https://pretty-determination-production-8b304846.up.railway.app'
           : 'http://localhost:5000',
         description: process.env.NODE_ENV === 'production' ? 'Production server' : 'Local development',
       },
