@@ -157,6 +157,9 @@ router.get('/:id', authenticate, authorize('PATIENT', 'DENTIST', 'ADMIN'), getRe
  * /api/v1/second-opinions/{id}/status:
  *   patch:
  *     summary: Update second opinion request status (assigned dentist or admin)
+ *     description: >
+ *       Dentists may only set status to IN_REVIEW or RESPONDED. Admins may additionally set CLOSED.
+ *       A dentist must be the assigned dentist on the request; otherwise 403 is returned.
  *     tags: [SecondOpinions]
  *     security:
  *       - bearerAuth: []

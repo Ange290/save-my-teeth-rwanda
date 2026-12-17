@@ -29,6 +29,7 @@ const options: swaggerJsdoc.Options = {
             role: { type: 'string', enum: ['PATIENT', 'DENTIST', 'CLINIC', 'ADMIN'] },
             accountStatus: { type: 'string', enum: ['ACTIVE', 'SUSPENDED', 'DEACTIVATED'] },
             createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
           },
         },
         ClinicResponse: {

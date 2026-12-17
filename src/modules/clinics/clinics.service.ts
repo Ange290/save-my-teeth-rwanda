@@ -44,10 +44,10 @@ export async function createClinic(ownerId: string, data: CreateClinicInput) {
   return prisma.clinic.create({ data: { ...data, ownerId } });
 }
 
-export async function updateClinic(id: string, ownerId: string, data: UpdateClinicInput) {
+export async function updateClinic(id: string, ownerId: string, data: UpdateClinicInput, role?: string) {
   const clinic = await prisma.clinic.findUnique({ where: { id } });
   if (!clinic) throw new AppError('Clinic not found', 404);
-  if (clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
+  if (role !== 'ADMIN' && clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
   return prisma.clinic.update({ where: { id }, data });
 }
 

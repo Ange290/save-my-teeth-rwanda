@@ -24,7 +24,7 @@ export async function createClinicHandler(req: Request, res: Response, next: Nex
 
 export async function updateClinicHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const clinic = await clinicsService.updateClinic(req.params.id as string, req.user!.id, req.body);
+    const clinic = await clinicsService.updateClinic(req.params.id as string, req.user!.id, req.body, req.user!.role);
     res.status(200).json({ success: true, data: clinic });
   } catch (err) { next(err); }
 }

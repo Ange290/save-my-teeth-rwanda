@@ -34,10 +34,10 @@ export async function createDentist(userId: string, data: CreateDentistInput) {
   return prisma.dentist.create({ data: { ...data, userId } });
 }
 
-export async function updateDentist(id: string, userId: string, data: UpdateDentistInput) {
+export async function updateDentist(id: string, userId: string, data: UpdateDentistInput, role?: string) {
   const dentist = await prisma.dentist.findUnique({ where: { id } });
   if (!dentist) throw new AppError('Dentist not found', 404);
-  if (dentist.userId !== userId) throw new AppError('Forbidden', 403);
+  if (role !== 'ADMIN' && dentist.userId !== userId) throw new AppError('Forbidden', 403);
   return prisma.dentist.update({ where: { id }, data });
 }
 
