@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  DENTIST
+  CLINIC
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum RequestStatus {
+  PENDING
+  IN_REVIEW
+  RESPONDED
+  CLOSED
+}
+
+enum Language {
+  ENGLISH
+  KINYARWANDA
+}
+
+model User {
+  id           String        @id @default(uuid())
+  fullName     String
+  email        String        @unique
+  passwordHash String
+  phoneNumber  String?
+  role         Role
+  accountStatus AccountStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  clinic              Clinic?
+  dentistProfile      Dentist?
+  secondOpinionRequests SecondOpinionRequest[]
+  educationResources  EducationResource[]
+
+  @@map("users")
+}
+
+model Clinic {
+  id                 String             @id @default(uuid())
+  name               String
+  description        String?
+  address            String
+  district           String
+  sector             String?
+  phoneNumber        String?
+  email              String?
+  verificationStatus VerificationStatus @default(PENDING)
+  ownerId            String             @unique
+  owner              User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  dentists        Dentist[]
+  clinicServices  ClinicService[]
+
+  @@map("clinics")
+}
+
+model Dentist {
+  id                   String             @id @default(uuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clinicId             String?
+  clinic               Clinic?            @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+  licenseNumber        String             @unique
+  specialization       String
+  professionalBiography String?
+  verificationStatus   VerificationStatus @default(PENDING)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  secondOpinionRequests SecondOpinionRequest[]
+
+  @@map("dentists")
+}
+
+model Treatment {
+  id                       String   @id @default(uuid())
+  name                     String
+  slug                     String   @unique
+  description              String
+  purpose                  String?
+  benefits                 String?
+  limitations              String?
+  toothPreservationPotential Boolean @default(false)
+  published                Boolean  @default(false)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  clinicServices ClinicService[]
+
+  @@map("treatments")
+}
+
+model ClinicService {
+  id                 String   @id @default(uuid())
+  clinicId           String
+  clinic             Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  treatmentId        String
+  treatment          Treatment @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+  estimatedPriceRwf  Int
+  availability       Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([clinicId, treatmentId])
+  @@map("clinic_services")
+}
+
+model SecondOpinionRequest {
+  id                     String        @id @default(uuid())
+  patientId              String
+  patient                User          @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId              String
+  dentist                Dentist       @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  description            String
+  previousRecommendation String
+  attachmentUrl          String?
+  status                 RequestStatus @default(PENDING)
+  dentistResponse        String?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@map("second_opinion_requests")
+}
+
+model EducationResource {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  language  Language @default(ENGLISH)
+  category  String
+  published Boolean  @default(false)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("education_resources")
+}
