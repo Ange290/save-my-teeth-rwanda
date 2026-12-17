@@ -18,7 +18,7 @@ export async function getClinicServiceByIdHandler(req: Request, res: Response, n
 
 export async function createClinicServiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const service = await clinicServicesService.createClinicService(req.user!.id, req.body);
+    const service = await clinicServicesService.createClinicService(req.user!.id, req.body, req.user!.role);
     res.status(201).json({ success: true, data: service, meta: { priceDisclaimer: PRICE_DISCLAIMER } });
   } catch (err) { next(err); }
 }
