@@ -18,21 +18,21 @@ export async function getAllUsersHandler(req: Request, res: Response, next: Next
 
 export async function updateUserStatusHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const user = await adminService.updateUserStatus(req.params.id, req.body.accountStatus as AccountStatus);
+    const user = await adminService.updateUserStatus(req.params.id as string, req.body.accountStatus as AccountStatus);
     res.status(200).json({ success: true, data: user });
   } catch (err) { next(err); }
 }
 
 export async function verifyClinicHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const clinic = await adminService.verifyClinic(req.params.id, req.body.verificationStatus as VerificationStatus);
+    const clinic = await adminService.verifyClinic(req.params.id as string, req.body.verificationStatus as VerificationStatus);
     res.status(200).json({ success: true, data: clinic });
   } catch (err) { next(err); }
 }
 
 export async function verifyDentistHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const dentist = await adminService.verifyDentist(req.params.id, req.body.verificationStatus as VerificationStatus);
+    const dentist = await adminService.verifyDentist(req.params.id as string, req.body.verificationStatus as VerificationStatus);
     res.status(200).json({ success: true, data: dentist });
   } catch (err) { next(err); }
 }

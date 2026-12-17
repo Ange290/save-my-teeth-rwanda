@@ -1,5 +1,5 @@
 import prisma from '../../config/prisma';
-import { AccountStatus, VerificationStatus } from '@prisma/client';
+import { Prisma, AccountStatus, VerificationStatus } from '@prisma/client';
 import { AppError } from '../../middleware/errorHandler';
 
 export async function getDashboard() {
@@ -17,18 +17,18 @@ export async function getAllUsers(query: { role?: string; accountStatus?: string
   const page = parseInt(query.page || '1', 10);
   const limit = parseInt(query.limit || '20', 10);
   const skip = (page - 1) * limit;
-  const where: Record<string, unknown> = {};
-  if (query.role) where['role'] = query.role;
-  if (query.accountStatus) where['accountStatus'] = query.accountStatus;
+  const where: Prisma.UserWhereInput = {};
+  if (query.role) where.role = query.role as Prisma.EnumRoleFilter<'User'> | undefined;
+  if (query.accountStatus) where.accountStatus = query.accountStatus as Prisma.EnumAccountStatusFilter<'User'> | undefined;
   const [users, total] = await Promise.all([
     prisma.user.findMany({
-      where: where as Parameters<typeof prisma.user.findMany>[0]['where'],
+      where,
       skip,
       take: limit,
       select: { id: true, fullName: true, email: true, phoneNumber: true, role: true, accountStatus: true, createdAt: true, updatedAt: true },
       orderBy: { createdAt: 'desc' },
     }),
-    prisma.user.count({ where: where as Parameters<typeof prisma.user.count>[0]['where'] }),
+    prisma.user.count({ where }),
   ]);
   return { users, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }

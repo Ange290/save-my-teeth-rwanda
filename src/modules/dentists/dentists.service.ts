@@ -1,13 +1,14 @@
 import prisma from '../../config/prisma';
+import { Prisma } from '@prisma/client';
 import { AppError } from '../../middleware/errorHandler';
 import { CreateDentistInput, UpdateDentistInput } from './dentists.schema';
 
 export async function getAllDentists(query: { clinicId?: string; specialization?: string }) {
-  const where: Record<string, unknown> = { verificationStatus: 'VERIFIED' };
-  if (query.clinicId) where['clinicId'] = query.clinicId;
-  if (query.specialization) where['specialization'] = { contains: query.specialization, mode: 'insensitive' };
+  const where: Prisma.DentistWhereInput = { verificationStatus: 'VERIFIED' };
+  if (query.clinicId) where.clinicId = query.clinicId;
+  if (query.specialization) where.specialization = { contains: query.specialization, mode: 'insensitive' };
   return prisma.dentist.findMany({
-    where: where as Parameters<typeof prisma.dentist.findMany>[0]['where'],
+    where,
     include: {
       user: { select: { id: true, fullName: true, email: true } },
       clinic: { select: { id: true, name: true } },

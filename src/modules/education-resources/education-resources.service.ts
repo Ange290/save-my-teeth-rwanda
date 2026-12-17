@@ -1,13 +1,14 @@
 import prisma from '../../config/prisma';
+import { Prisma } from '@prisma/client';
 import { AppError } from '../../middleware/errorHandler';
 import { CreateResourceInput, UpdateResourceInput } from './education-resources.schema';
 
 export async function getAllResources(query: { language?: string; category?: string }) {
-  const where: Record<string, unknown> = { published: true };
-  if (query.language) where['language'] = query.language;
-  if (query.category) where['category'] = { contains: query.category, mode: 'insensitive' };
+  const where: Prisma.EducationResourceWhereInput = { published: true };
+  if (query.language) where.language = query.language as Prisma.EnumLanguageFilter<'EducationResource'> | undefined;
+  if (query.category) where.category = { contains: query.category, mode: 'insensitive' };
   return prisma.educationResource.findMany({
-    where: where as Parameters<typeof prisma.educationResource.findMany>[0]['where'],
+    where,
     include: { author: { select: { id: true, fullName: true } } },
     orderBy: { createdAt: 'desc' },
   });

@@ -10,7 +10,7 @@ export async function getAllDentistsHandler(req: Request, res: Response, next: N
 
 export async function getDentistByIdHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const dentist = await dentistsService.getDentistById(req.params.id);
+    const dentist = await dentistsService.getDentistById(req.params.id as string);
     res.status(200).json({ success: true, data: dentist });
   } catch (err) { next(err); }
 }
@@ -24,14 +24,14 @@ export async function createDentistHandler(req: Request, res: Response, next: Ne
 
 export async function updateDentistHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const dentist = await dentistsService.updateDentist(req.params.id, req.user!.id, req.body);
+    const dentist = await dentistsService.updateDentist(req.params.id as string, req.user!.id, req.body);
     res.status(200).json({ success: true, data: dentist });
   } catch (err) { next(err); }
 }
 
 export async function deleteDentistHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    await dentistsService.deleteDentist(req.params.id);
+    await dentistsService.deleteDentist(req.params.id as string);
     res.status(200).json({ success: true, data: null, message: 'Dentist profile deleted' });
   } catch (err) { next(err); }
 }

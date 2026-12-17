@@ -10,7 +10,7 @@ export async function getAllClinicsHandler(req: Request, res: Response, next: Ne
 
 export async function getClinicByIdHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const clinic = await clinicsService.getClinicById(req.params.id);
+    const clinic = await clinicsService.getClinicById(req.params.id as string);
     res.status(200).json({ success: true, data: clinic });
   } catch (err) { next(err); }
 }
@@ -24,14 +24,14 @@ export async function createClinicHandler(req: Request, res: Response, next: Nex
 
 export async function updateClinicHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const clinic = await clinicsService.updateClinic(req.params.id, req.user!.id, req.body);
+    const clinic = await clinicsService.updateClinic(req.params.id as string, req.user!.id, req.body);
     res.status(200).json({ success: true, data: clinic });
   } catch (err) { next(err); }
 }
 
 export async function deleteClinicHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    await clinicsService.deleteClinic(req.params.id);
+    await clinicsService.deleteClinic(req.params.id as string);
     res.status(200).json({ success: true, data: null, message: 'Clinic deleted' });
   } catch (err) { next(err); }
 }

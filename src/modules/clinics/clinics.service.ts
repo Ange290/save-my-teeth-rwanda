@@ -1,16 +1,17 @@
 import prisma from '../../config/prisma';
+import { Prisma } from '@prisma/client';
 import { AppError } from '../../middleware/errorHandler';
 import { CreateClinicInput, UpdateClinicInput } from './clinics.schema';
 
 export async function getAllClinics(query: { district?: string; search?: string; treatmentId?: string }) {
-  const where: Record<string, unknown> = { verificationStatus: 'VERIFIED' };
-  if (query.district) where['district'] = query.district;
-  if (query.search) where['name'] = { contains: query.search, mode: 'insensitive' };
+  const where: Prisma.ClinicWhereInput = { verificationStatus: 'VERIFIED' };
+  if (query.district) where.district = query.district;
+  if (query.search) where.name = { contains: query.search, mode: 'insensitive' };
   if (query.treatmentId) {
-    where['clinicServices'] = { some: { treatmentId: query.treatmentId } };
+    where.clinicServices = { some: { treatmentId: query.treatmentId } };
   }
   return prisma.clinic.findMany({
-    where: where as Parameters<typeof prisma.clinic.findMany>[0]['where'],
+    where,
     include: {
       clinicServices: { include: { treatment: { select: { id: true, name: true, slug: true } } } },
       dentists: {
