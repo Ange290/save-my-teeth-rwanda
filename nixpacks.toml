@@ -2,4 +2,4 @@
 cmds = ["npm install", "npm run build"]
 
 [start]
-cmd = "node_modules/.bin/prisma migrate deploy && node dist/server.js"
+cmd = "node dist/server.js"
