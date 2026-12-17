@@ -1,0 +1,2562 @@
+﻿diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..0b436c5
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,334 @@
++# SaveMyTeeth Rwanda ΓÇö Backend API
++
++SaveMyTeeth Rwanda is a REST API platform that connects patients with dental clinics and dentists across Rwanda. It enables patients to discover verified clinics and dentists, understand available treatments and their estimated costs, submit second-opinion requests, and access dental education resources in English and Kinyarwanda.
++
++The platform addresses the gap between patients seeking reliable dental information and the qualified professionals who can provide it. It is an information and guidance system ΓÇö not a diagnostic tool ΓÇö and all treatment decisions must be made by licensed dental professionals.
++
++---
++
++## Technology Stack
++
++| Technology | Version | Purpose |
++|---|---|---|
++| Node.js | ΓëÑ 18 | Runtime |
++| Express.js | 5.x | HTTP framework |
++| TypeScript | 5.x | Static typing |
++| Prisma ORM | 6.x | Database access layer |
++| PostgreSQL | ΓëÑ 14 | Relational database |
++| jsonwebtoken | ΓÇö | JWT authentication |
++| bcrypt | ΓÇö | Password hashing |
++| Zod | ΓÇö | Input validation |
++| Helmet | ΓÇö | HTTP security headers |
++| CORS | ΓÇö | Cross-origin resource sharing |
++| express-rate-limit | ΓÇö | Rate limiting |
++| swagger-jsdoc + swagger-ui-express | ΓÇö | OpenAPI documentation |
++| Jest + Supertest | ΓÇö | Testing |
++
++---
++
++## Prerequisites
++
++- Node.js 18 or higher
++- npm
++- PostgreSQL 14 or higher (running locally or remotely)
++- A `.env` file configured from `.env.example`
++
++---
++
++## Getting Started
++
++```bash
++# 1. Install dependencies
++npm install
++
++# 2. Copy the example environment file and fill in your values
++cp .env.example .env
++
++# 3. Generate the Prisma client
++npx prisma generate
++
++# 4. Run migrations (first run only ΓÇö requires a live database)
++npx prisma migrate dev --name init
++
++# 5. Start the development server
++npm run dev
++```
++
++---
++
++## Environment Variables
++
++| Name | Required | Default | Description |
++|---|---|---|---|
++| `NODE_ENV` | No | `development` | Runtime environment (`development`, `production`, `test`) |
++| `PORT` | No | `5000` | Port the server listens on |
++| `DATABASE_URL` | **Yes** | ΓÇö | PostgreSQL connection string, e.g. `postgresql://user:pass@localhost:5432/save_my_teeth_dev` |
++| `JWT_SECRET` | **Yes** | ΓÇö | Secret key for signing JWTs. Use a long random string in production. |
++| `JWT_EXPIRES_IN` | No | `7d` | JWT expiry duration (e.g. `7d`, `24h`) |
++| `BCRYPT_ROUNDS` | No | `12` | bcrypt hashing cost factor |
++| `CORS_ORIGIN` | No | `http://localhost:3000` | Allowed origin for CORS requests |
++
++---
++
++## API Overview
++
++**Base URL:** `http://localhost:5000/api/v1`
++
++**Swagger UI:** `http://localhost:5000/api/docs`
++
++| Module | Base Path | Description |
++|---|---|---|
++| Auth | `/api/v1/auth` | Register, login, profile management |
++| Clinics | `/api/v1/clinics` | Clinic discovery and management |
++| Dentists | `/api/v1/dentists` | Dentist profile discovery and management |
++| Treatments | `/api/v1/treatments` | Dental treatment catalog |
++| Clinic Services | `/api/v1/clinic-services` | Services and estimated prices offered by clinics |
++| Second Opinions | `/api/v1/second-opinions` | Patient second-opinion requests to dentists |
++| Education Resources | `/api/v1/education-resources` | Dental education articles |
++| Admin | `/api/v1/admin` | Platform administration (admin only) |
++
++---
++
++## Authentication
++
++The API uses JWT Bearer token authentication.
++
++1. Register a new account: `POST /api/v1/auth/register`
++2. Login: `POST /api/v1/auth/login` ΓÇö returns a JWT token
++3. Pass the token in every authenticated request: `Authorization: Bearer <token>`
++
++The token expires according to `JWT_EXPIRES_IN`. The account must have `accountStatus: ACTIVE` to authenticate; inactive accounts receive a `403` response.
++
++---
++
++## User Roles
++
++| Role | Description |
++|---|---|
++| `PATIENT` | Can browse clinics/dentists/treatments, submit second-opinion requests, and read education resources |
++| `DENTIST` | Can create/manage their dentist profile and respond to second-opinion requests assigned to them |
++| `CLINIC` | Can create/manage their clinic profile and the services it offers |
++| `ADMIN` | Full access: manages users, verifies clinics and dentists, manages treatments and education resources, views dashboard statistics |
++
++---
++
++## Available Endpoints
++
++### Auth
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| POST | `/auth/register` | No | ΓÇö | Register a new user |
++| POST | `/auth/login` | No | ΓÇö | Login and receive a JWT |
++| GET | `/auth/me` | Yes | Any | Get current user profile |
++| PATCH | `/auth/me` | Yes | Any | Update current user profile |
++
++### Clinics
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| GET | `/clinics` | No | ΓÇö | List all verified clinics |
++| GET | `/clinics/:id` | No | ΓÇö | Get a verified clinic by ID |
++| POST | `/clinics` | Yes | CLINIC | Create a clinic |
++| PATCH | `/clinics/:id` | Yes | CLINIC, ADMIN | Update a clinic |
++| DELETE | `/clinics/:id` | Yes | ADMIN | Delete a clinic |
++
++### Dentists
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| GET | `/dentists` | No | ΓÇö | List all verified dentists |
++| GET | `/dentists/:id` | No | ΓÇö | Get a verified dentist by ID |
++| POST | `/dentists` | Yes | DENTIST | Create a dentist profile |
++| PATCH | `/dentists/:id` | Yes | DENTIST, ADMIN | Update a dentist profile |
++| DELETE | `/dentists/:id` | Yes | ADMIN | Delete a dentist profile |
++
++### Treatments
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| GET | `/treatments` | No | ΓÇö | List all published treatments |
++| GET | `/treatments/:id` | No | ΓÇö | Get a treatment by ID or slug |
++| POST | `/treatments` | Yes | ADMIN | Create a treatment |
++| PATCH | `/treatments/:id` | Yes | ADMIN | Update a treatment |
++| DELETE | `/treatments/:id` | Yes | ADMIN | Delete a treatment |
++
++### Clinic Services
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| GET | `/clinic-services` | No | ΓÇö | List services from verified clinics |
++| GET | `/clinic-services/:id` | No | ΓÇö | Get a clinic service by ID |
++| POST | `/clinic-services` | Yes | CLINIC | Add a service to your clinic |
++| PATCH | `/clinic-services/:id` | Yes | CLINIC, ADMIN | Update a clinic service |
++| DELETE | `/clinic-services/:id` | Yes | CLINIC, ADMIN | Delete a clinic service |
++
++### Second Opinions
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| POST | `/second-opinions` | Yes | PATIENT | Submit a second-opinion request |
++| GET | `/second-opinions/my-requests` | Yes | PATIENT | List your own requests |
++| GET | `/second-opinions/:id` | Yes | PATIENT, DENTIST, ADMIN | Get a request by ID |
++| PATCH | `/second-opinions/:id/status` | Yes | DENTIST, ADMIN | Update request status |
++| POST | `/second-opinions/:id/response` | Yes | DENTIST | Submit a dentist response |
++
++### Education Resources
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| GET | `/education-resources` | No | ΓÇö | List published education resources |
++| GET | `/education-resources/:id` | No | ΓÇö | Get a resource by ID |
++| POST | `/education-resources` | Yes | ADMIN | Create an education resource |
++| PATCH | `/education-resources/:id` | Yes | ADMIN | Update an education resource |
++| DELETE | `/education-resources/:id` | Yes | ADMIN | Delete an education resource |
++
++### Admin
++
++| Method | Path | Auth | Role | Description |
++|---|---|---|---|---|
++| GET | `/admin/dashboard` | Yes | ADMIN | Platform statistics |
++| GET | `/admin/users` | Yes | ADMIN | List all users (paginated) |
++| PATCH | `/admin/users/:id/status` | Yes | ADMIN | Change a user's account status |
++| PATCH | `/admin/clinics/:id/verify` | Yes | ADMIN | Verify or reject a clinic |
++| PATCH | `/admin/dentists/:id/verify` | Yes | ADMIN | Verify or reject a dentist |
++
++---
++
++## Database Schema
++
++The database has eight main tables:
++
++- **User** ΓÇö all accounts (patients, dentists, clinic owners, admins). Stores hashed passwords and account status.
++- **Clinic** ΓÇö dental clinic profiles, linked to a User owner. Includes district, contact info, and verification status.
++- **Dentist** ΓÇö dentist profiles, linked to a User. Optionally linked to a Clinic. Includes license number, specialization, and verification status.
++- **Treatment** ΓÇö the catalog of dental treatments with educational descriptions. Admin-managed, published flag controls visibility.
++- **ClinicService** ΓÇö links a Clinic to a Treatment with an estimated price (RWF) and availability flag.
++- **SecondOpinionRequest** ΓÇö a patient's request directed at a specific dentist, with status lifecycle (PENDING ΓåÆ IN_REVIEW ΓåÆ RESPONDED ΓåÆ CLOSED).
++- **EducationResource** ΓÇö articles in English or Kinyarwanda, categorized and published by admins.
++
++Relationships: User ΓåÆ Clinic (one-to-one), User ΓåÆ Dentist (one-to-one), Clinic ΓåÆ Dentist (one-to-many), Clinic ΓåÆ ClinicService (one-to-many), Treatment ΓåÆ ClinicService (one-to-many), User(patient) ΓåÆ SecondOpinionRequest (one-to-many), Dentist ΓåÆ SecondOpinionRequest (one-to-many), User(admin) ΓåÆ EducationResource (one-to-many).
++
++---
++
++## Rate Limiting
++
++Authentication routes are rate-limited to protect against brute-force attacks:
++
++- `POST /api/v1/auth/register` ΓÇö 10 requests per 15 minutes per IP
++- `POST /api/v1/auth/login` ΓÇö 10 requests per 15 minutes per IP
++
++---
++
++## Project Structure
++
++```
++src/
++Γö£ΓöÇΓöÇ config/
++Γöé   Γö£ΓöÇΓöÇ env.ts              # Validated environment variable loader
++Γöé   Γö£ΓöÇΓöÇ prisma.ts           # Prisma client singleton
++Γöé   ΓööΓöÇΓöÇ swagger.ts          # OpenAPI spec definition and component schemas
++Γö£ΓöÇΓöÇ middleware/
++Γöé   Γö£ΓöÇΓöÇ authenticate.ts     # JWT verification and account-status check
++Γöé   Γö£ΓöÇΓöÇ authorize.ts        # Role-based access control
++Γöé   Γö£ΓöÇΓöÇ errorHandler.ts     # Centralised error handling and AppError class
++Γöé   ΓööΓöÇΓöÇ validate.ts         # Zod schema validation middleware
++Γö£ΓöÇΓöÇ modules/
++Γöé   Γö£ΓöÇΓöÇ admin/
++Γöé   Γöé   Γö£ΓöÇΓöÇ admin.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ admin.service.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ admin.routes.ts
++Γöé   Γö£ΓöÇΓöÇ auth/
++Γöé   Γöé   Γö£ΓöÇΓöÇ auth.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ auth.service.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ auth.schema.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ auth.routes.ts
++Γöé   Γö£ΓöÇΓöÇ clinic-services/
++Γöé   Γöé   Γö£ΓöÇΓöÇ clinic-services.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ clinic-services.service.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ clinic-services.schema.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ clinic-services.routes.ts
++Γöé   Γö£ΓöÇΓöÇ clinics/
++Γöé   Γöé   Γö£ΓöÇΓöÇ clinics.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ clinics.service.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ clinics.schema.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ clinics.routes.ts
++Γöé   Γö£ΓöÇΓöÇ dentists/
++Γöé   Γöé   Γö£ΓöÇΓöÇ dentists.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ dentists.service.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ dentists.schema.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ dentists.routes.ts
++Γöé   Γö£ΓöÇΓöÇ education-resources/
++Γöé   Γöé   Γö£ΓöÇΓöÇ education-resources.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ education-resources.service.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ education-resources.schema.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ education-resources.routes.ts
++Γöé   Γö£ΓöÇΓöÇ second-opinions/
++Γöé   Γöé   Γö£ΓöÇΓöÇ second-opinions.controller.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ second-opinions.service.ts
++Γöé   Γöé   Γö£ΓöÇΓöÇ second-opinions.schema.ts
++Γöé   Γöé   ΓööΓöÇΓöÇ second-opinions.routes.ts
++Γöé   ΓööΓöÇΓöÇ treatments/
++Γöé       Γö£ΓöÇΓöÇ treatments.controller.ts
++Γöé       Γö£ΓöÇΓöÇ treatments.service.ts
++Γöé       Γö£ΓöÇΓöÇ treatments.schema.ts
++Γöé       ΓööΓöÇΓöÇ treatments.routes.ts
++Γö£ΓöÇΓöÇ utils/
++Γöé   ΓööΓöÇΓöÇ jwt.ts              # JWT sign and verify helpers
++Γö£ΓöÇΓöÇ app.ts                  # Express app setup (middleware, routes)
++ΓööΓöÇΓöÇ server.ts               # HTTP server entry point
++prisma/
++ΓööΓöÇΓöÇ schema.prisma           # Database schema
++```
++
++---
++
++## Scripts
++
++| Command | Description |
++|---|---|
++| `npm run dev` | Start the development server with hot reload (ts-node-dev) |
++| `npm run build` | Compile TypeScript to `dist/` |
++| `npm start` | Run the compiled production build |
++| `npm test` | Run Jest tests |
++| `npm run prisma:generate` | Regenerate the Prisma client after schema changes |
++| `npm run prisma:migrate` | Apply pending migrations to the database |
++
++---
++
++## Running Tests
++
++```bash
++npm test
++```
++
++Tests run with Jest using `--runInBand --forceExit`. They require a running PostgreSQL database. Set `DATABASE_URL` in `.env` to a dedicated test database to avoid affecting development data.
++
++---
++
++## Security Features
++
++- **HTTP security headers** via Helmet (Content-Security-Policy, X-Frame-Options, etc.)
++- **CORS** restricted to `CORS_ORIGIN` environment variable
++- **Zod input validation** on every mutating route body before reaching controllers
++- **Prisma parameterized queries** exclusively ΓÇö no raw string interpolation into SQL
++- **bcrypt password hashing** with configurable rounds (default: 12)
++- **JWT authentication** with configurable expiry
++- **Role-based access control** enforced per route via `authorize` middleware
++- **Rate limiting** on auth routes: 10 requests per 15 minutes per IP
++- **Inactive account rejection** ΓÇö `authenticate` middleware returns 403 if `accountStatus` is not `ACTIVE`
++- **Ownership checks** ΓÇö clinic service mutations verify the authenticated user owns the referenced clinic; second-opinion status/response mutations verify the dentist is assigned to the request
++
++---
++
++## Important Medical Disclaimer
++
++**SaveMyTeeth Rwanda is an information and guidance platform, not a diagnostic or medical advice tool.** Estimated treatment prices are indicative only and may change following professional examination. All treatment decisions, diagnoses, and clinical recommendations must be made by qualified, licensed dental professionals. The platform facilitates access to information and communication with professionals ΓÇö it does not replace professional dental care.
++
++---
++
++## Assessment Information
++
++**Institution:** Rwanda Polytechnic ΓÇô Kigali College  
++**Module:** API Development (ITLAD701)  
++**Assessment type:** Practical Assessment
+diff --git a/src/app.ts b/src/app.ts
+index 29fb22e..ffb87ec 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -23,7 +23,7 @@ app.use(express.json());
+ 
+ const authLimiter = rateLimit({
+   windowMs: 15 * 60 * 1000,
+-  max: 15,
++  max: 10,
+   message: { success: false, error: 'Too many requests, please try again later.' },
+ });
+ 
+diff --git a/src/config/swagger.ts b/src/config/swagger.ts
+index 0ca81d0..c2c3230 100644
+--- a/src/config/swagger.ts
++++ b/src/config/swagger.ts
+@@ -6,7 +6,8 @@ const options: swaggerJsdoc.Options = {
+     info: {
+       title: 'SaveMyTeeth Rwanda API',
+       version: '1.0.0',
+-      description: 'REST API for SaveMyTeeth Rwanda dental care information platform',
++      description:
++        'A REST API platform connecting patients with dental clinics and dentists in Rwanda. Supports appointment guidance, second opinions, and dental education.',
+     },
+     servers: [{ url: 'http://localhost:5000' }],
+     components: {
+@@ -17,6 +18,131 @@ const options: swaggerJsdoc.Options = {
+           bearerFormat: 'JWT',
+         },
+       },
++      schemas: {
++        UserResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            fullName: { type: 'string' },
++            email: { type: 'string', format: 'email' },
++            phoneNumber: { type: 'string', nullable: true },
++            role: { type: 'string', enum: ['PATIENT', 'DENTIST', 'CLINIC', 'ADMIN'] },
++            accountStatus: { type: 'string', enum: ['ACTIVE', 'SUSPENDED', 'DEACTIVATED'] },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        ClinicResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            name: { type: 'string' },
++            description: { type: 'string', nullable: true },
++            address: { type: 'string' },
++            district: { type: 'string' },
++            sector: { type: 'string', nullable: true },
++            phoneNumber: { type: 'string', nullable: true },
++            email: { type: 'string', nullable: true },
++            verificationStatus: { type: 'string', enum: ['PENDING', 'VERIFIED', 'REJECTED'] },
++            ownerId: { type: 'string', format: 'uuid' },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        DentistResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            userId: { type: 'string', format: 'uuid' },
++            clinicId: { type: 'string', format: 'uuid', nullable: true },
++            licenseNumber: { type: 'string' },
++            specialization: { type: 'string' },
++            professionalBiography: { type: 'string', nullable: true },
++            verificationStatus: { type: 'string', enum: ['PENDING', 'VERIFIED', 'REJECTED'] },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        TreatmentResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            name: { type: 'string' },
++            slug: { type: 'string' },
++            description: { type: 'string' },
++            purpose: { type: 'string', nullable: true },
++            benefits: { type: 'string', nullable: true },
++            limitations: { type: 'string', nullable: true },
++            toothPreservationPotential: { type: 'boolean' },
++            published: { type: 'boolean' },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        ClinicServiceResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            clinicId: { type: 'string', format: 'uuid' },
++            treatmentId: { type: 'string', format: 'uuid' },
++            estimatedPriceRwf: {
++              type: 'integer',
++              description:
++                'Estimated price in RWF. Prices are estimates and may change after professional examination.',
++            },
++            availability: { type: 'boolean' },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        SecondOpinionRequestResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            patientId: { type: 'string', format: 'uuid' },
++            dentistId: { type: 'string', format: 'uuid' },
++            description: { type: 'string' },
++            previousRecommendation: { type: 'string' },
++            attachmentUrl: { type: 'string', nullable: true },
++            status: { type: 'string', enum: ['PENDING', 'IN_REVIEW', 'RESPONDED', 'CLOSED'] },
++            dentistResponse: { type: 'string', nullable: true },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        EducationResourceResponse: {
++          type: 'object',
++          properties: {
++            id: { type: 'string', format: 'uuid' },
++            title: { type: 'string' },
++            content: { type: 'string' },
++            language: { type: 'string', enum: ['ENGLISH', 'KINYARWANDA'] },
++            category: { type: 'string' },
++            published: { type: 'boolean' },
++            authorId: { type: 'string', format: 'uuid' },
++            createdAt: { type: 'string', format: 'date-time' },
++            updatedAt: { type: 'string', format: 'date-time' },
++          },
++        },
++        ErrorResponse: {
++          type: 'object',
++          required: ['success', 'error'],
++          properties: {
++            success: { type: 'boolean', example: false },
++            error: { type: 'string', example: 'Error message' },
++          },
++        },
++        PaginatedMeta: {
++          type: 'object',
++          required: ['total', 'page', 'limit', 'totalPages'],
++          properties: {
++            total: { type: 'integer' },
++            page: { type: 'integer' },
++            limit: { type: 'integer' },
++            totalPages: { type: 'integer' },
++          },
++        },
++      },
+     },
+     security: [{ bearerAuth: [] }],
+   },
+diff --git a/src/middleware/authenticate.ts b/src/middleware/authenticate.ts
+index 1980662..2b2cd7a 100644
+--- a/src/middleware/authenticate.ts
++++ b/src/middleware/authenticate.ts
+@@ -1,4 +1,5 @@
+ import { Request, Response, NextFunction } from 'express';
++import jwt from 'jsonwebtoken';
+ import { verifyToken } from '../utils/jwt';
+ import prisma from '../config/prisma';
+ import { AppError } from './errorHandler';
+@@ -10,10 +11,21 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
+       throw new AppError('Authentication required', 401);
+     }
+     const token = authHeader.split(' ')[1];
+-    const payload = verifyToken(token);
++    let payload: { id: string; email: string; role: string };
++    try {
++      payload = verifyToken(token);
++    } catch (jwtErr) {
++      if (jwtErr instanceof jwt.JsonWebTokenError || jwtErr instanceof jwt.TokenExpiredError) {
++        throw new AppError('Invalid or expired token', 401);
++      }
++      throw jwtErr;
++    }
+     const user = await prisma.user.findUnique({ where: { id: payload.id } });
+-    if (!user || user.accountStatus !== 'ACTIVE') {
+-      throw new AppError('Account is inactive or not found', 401);
++    if (!user) {
++      throw new AppError('Account not found', 401);
++    }
++    if (user.accountStatus !== 'ACTIVE') {
++      throw new AppError('Account is not active', 403);
+     }
+     req.user = { id: user.id, email: user.email, role: user.role };
+     next();
+diff --git a/src/modules/admin/admin.routes.ts b/src/modules/admin/admin.routes.ts
+index 5e3b00c..268b7c3 100644
+--- a/src/modules/admin/admin.routes.ts
++++ b/src/modules/admin/admin.routes.ts
+@@ -23,9 +23,61 @@ router.use(authenticate, authorize('ADMIN'));
+  *     security:
+  *       - bearerAuth: []
+  *     responses:
+- *       200: { description: Dashboard stats }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Dashboard statistics
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: object
++ *                   properties:
++ *                     usersByRole:
++ *                       type: array
++ *                       items:
++ *                         type: object
++ *                         properties:
++ *                           role: { type: string }
++ *                           count: { type: integer }
++ *                     clinicsByStatus:
++ *                       type: array
++ *                       items:
++ *                         type: object
++ *                         properties:
++ *                           verificationStatus: { type: string }
++ *                           count: { type: integer }
++ *                     dentistsByStatus:
++ *                       type: array
++ *                       items:
++ *                         type: object
++ *                         properties:
++ *                           verificationStatus: { type: string }
++ *                           count: { type: integer }
++ *                     requestsByStatus:
++ *                       type: array
++ *                       items:
++ *                         type: object
++ *                         properties:
++ *                           status: { type: string }
++ *                           count: { type: integer }
++ *                     resourceCount: { type: integer }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/dashboard', getDashboardHandler);
+ 
+@@ -40,18 +92,48 @@ router.get('/dashboard', getDashboardHandler);
+  *     parameters:
+  *       - in: query
+  *         name: role
+- *         schema: { type: string }
++ *         schema: { type: string, enum: [PATIENT, DENTIST, CLINIC, ADMIN] }
++ *         description: Filter by role
+  *       - in: query
+  *         name: accountStatus
+- *         schema: { type: string }
++ *         schema: { type: string, enum: [ACTIVE, SUSPENDED, DEACTIVATED] }
++ *         description: Filter by account status
+  *       - in: query
+  *         name: page
+- *         schema: { type: integer }
++ *         schema: { type: integer, default: 1 }
++ *         description: Page number
+  *       - in: query
+  *         name: limit
+- *         schema: { type: integer }
++ *         schema: { type: integer, default: 20 }
++ *         description: Items per page
+  *     responses:
+- *       200: { description: Paginated user list }
++ *       200:
++ *         description: Paginated user list
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/UserResponse' }
++ *                 meta: { $ref: '#/components/schemas/PaginatedMeta' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/users', getAllUsersHandler);
+ 
+@@ -63,9 +145,56 @@ router.get('/users', getAllUsersHandler);
+  *     tags: [Admin]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: User UUID
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [accountStatus]
++ *             properties:
++ *               accountStatus: { type: string, enum: [ACTIVE, SUSPENDED, DEACTIVATED] }
+  *     responses:
+- *       200: { description: Status updated }
+- *       404: { description: User not found }
++ *       200:
++ *         description: User status updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/UserResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: User not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/users/:id/status', updateUserStatusHandler);
+ 
+@@ -77,9 +206,56 @@ router.patch('/users/:id/status', updateUserStatusHandler);
+  *     tags: [Admin]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic UUID
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [verificationStatus]
++ *             properties:
++ *               verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED] }
+  *     responses:
+- *       200: { description: Clinic verification updated }
+- *       404: { description: Clinic not found }
++ *       200:
++ *         description: Clinic verification status updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Clinic not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/clinics/:id/verify', verifyClinicHandler);
+ 
+@@ -91,9 +267,56 @@ router.patch('/clinics/:id/verify', verifyClinicHandler);
+  *     tags: [Admin]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Dentist UUID
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [verificationStatus]
++ *             properties:
++ *               verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED] }
+  *     responses:
+- *       200: { description: Dentist verification updated }
+- *       404: { description: Dentist not found }
++ *       200:
++ *         description: Dentist verification status updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/DentistResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Dentist not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/dentists/:id/verify', verifyDentistHandler);
+ 
+diff --git a/src/modules/auth/auth.routes.ts b/src/modules/auth/auth.routes.ts
+index fcdd86e..588bc5f 100644
+--- a/src/modules/auth/auth.routes.ts
++++ b/src/modules/auth/auth.routes.ts
+@@ -33,9 +33,34 @@ const router = Router();
+  *               phoneNumber: { type: string }
+  *               role: { type: string, enum: [PATIENT, DENTIST, CLINIC] }
+  *     responses:
+- *       201: { description: User registered }
+- *       400: { description: Validation error }
+- *       409: { description: Email already in use }
++ *       201:
++ *         description: User registered successfully
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: object
++ *                   properties:
++ *                     user: { $ref: '#/components/schemas/UserResponse' }
++ *                     token: { type: string }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       409:
++ *         description: Email already in use
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/register', validate(registerSchema), registerHandler);
+ 
+@@ -56,9 +81,34 @@ router.post('/register', validate(registerSchema), registerHandler);
+  *               email: { type: string, format: email }
+  *               password: { type: string }
+  *     responses:
+- *       200: { description: Login successful, returns token }
+- *       401: { description: Invalid credentials }
+- *       403: { description: Account inactive }
++ *       200:
++ *         description: Login successful, returns JWT token
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: object
++ *                   properties:
++ *                     user: { $ref: '#/components/schemas/UserResponse' }
++ *                     token: { type: string }
++ *       401:
++ *         description: Invalid credentials
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Account inactive
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/login', validate(loginSchema), loginHandler);
+ 
+@@ -71,8 +121,25 @@ router.post('/login', validate(loginSchema), loginHandler);
+  *     security:
+  *       - bearerAuth: []
+  *     responses:
+- *       200: { description: Current user }
+- *       401: { description: Not authenticated }
++ *       200:
++ *         description: Current user profile
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/UserResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/me', authenticate, getMeHandler);
+ 
+@@ -93,8 +160,30 @@ router.get('/me', authenticate, getMeHandler);
+  *               fullName: { type: string }
+  *               phoneNumber: { type: string }
+  *     responses:
+- *       200: { description: Updated user }
+- *       401: { description: Not authenticated }
++ *       200:
++ *         description: Updated user profile
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/UserResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/me', authenticate, validate(updateProfileSchema), updateMeHandler);
+ 
+diff --git a/src/modules/clinic-services/clinic-services.controller.ts b/src/modules/clinic-services/clinic-services.controller.ts
+index 3bf7f21..005f04c 100644
+--- a/src/modules/clinic-services/clinic-services.controller.ts
++++ b/src/modules/clinic-services/clinic-services.controller.ts
+@@ -25,14 +25,14 @@ export async function createClinicServiceHandler(req: Request, res: Response, ne
+ 
+ export async function updateClinicServiceHandler(req: Request, res: Response, next: NextFunction) {
+   try {
+-    const service = await clinicServicesService.updateClinicService(req.params.id as string, req.user!.id, req.body);
++    const service = await clinicServicesService.updateClinicService(req.params.id as string, req.user!.id, req.body, req.user!.role);
+     res.status(200).json({ success: true, data: service, meta: { priceDisclaimer: PRICE_DISCLAIMER } });
+   } catch (err) { next(err); }
+ }
+ 
+ export async function deleteClinicServiceHandler(req: Request, res: Response, next: NextFunction) {
+   try {
+-    await clinicServicesService.deleteClinicService(req.params.id as string, req.user!.id);
++    await clinicServicesService.deleteClinicService(req.params.id as string, req.user!.id, req.user!.role);
+     res.status(200).json({ success: true, data: null, message: 'Service deleted' });
+   } catch (err) { next(err); }
+ }
+diff --git a/src/modules/clinic-services/clinic-services.routes.ts b/src/modules/clinic-services/clinic-services.routes.ts
+index 380ac66..5b3e8cf 100644
+--- a/src/modules/clinic-services/clinic-services.routes.ts
++++ b/src/modules/clinic-services/clinic-services.routes.ts
+@@ -24,14 +24,36 @@ const router = Router();
+  *       - in: query
+  *         name: treatmentId
+  *         schema: { type: string }
++ *         description: Filter by treatment
+  *       - in: query
+  *         name: district
+  *         schema: { type: string }
++ *         description: Filter by clinic district
+  *       - in: query
+  *         name: clinicId
+  *         schema: { type: string }
++ *         description: Filter by clinic
+  *     responses:
+- *       200: { description: List of services }
++ *       200:
++ *         description: List of clinic services. Note that estimatedPriceRwf values are estimates and may change after professional examination.
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/ClinicServiceResponse' }
++ *                 meta:
++ *                   type: object
++ *                   properties:
++ *                     priceDisclaimer: { type: string }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/', getAllClinicServicesHandler);
+ 
+@@ -41,9 +63,32 @@ router.get('/', getAllClinicServicesHandler);
+  *   get:
+  *     summary: Get clinic service by ID
+  *     tags: [ClinicServices]
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic service UUID
+  *     responses:
+- *       200: { description: Service detail }
+- *       404: { description: Not found }
++ *       200:
++ *         description: Clinic service detail
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicServiceResponse' }
++ *       404:
++ *         description: Clinic service not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/:id', getClinicServiceByIdHandler);
+ 
+@@ -55,11 +100,53 @@ router.get('/:id', getClinicServiceByIdHandler);
+  *     tags: [ClinicServices]
+  *     security:
+  *       - bearerAuth: []
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [clinicId, treatmentId, estimatedPriceRwf]
++ *             properties:
++ *               clinicId: { type: string, format: uuid }
++ *               treatmentId: { type: string, format: uuid }
++ *               estimatedPriceRwf: { type: integer, description: Estimated price in RWF }
++ *               availability: { type: boolean }
+  *     responses:
+- *       201: { description: Service created }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
+- *       409: { description: Duplicate service }
++ *       201:
++ *         description: Clinic service created
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicServiceResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden ΓÇö user does not own the specified clinic
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       409:
++ *         description: Duplicate service for this clinic and treatment
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/', authenticate, authorize('CLINIC'), validate(createClinicServiceSchema), createClinicServiceHandler);
+ 
+@@ -67,13 +154,59 @@ router.post('/', authenticate, authorize('CLINIC'), validate(createClinicService
+  * @swagger
+  * /api/v1/clinic-services/{id}:
+  *   patch:
+- *     summary: Update clinic service (owner only)
++ *     summary: Update clinic service (owner or admin)
+  *     tags: [ClinicServices]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic service UUID
++ *     requestBody:
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             properties:
++ *               estimatedPriceRwf: { type: integer }
++ *               availability: { type: boolean }
+  *     responses:
+- *       200: { description: Service updated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Clinic service updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicServiceResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Clinic service not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/:id', authenticate, authorize('CLINIC', 'ADMIN'), validate(updateClinicServiceSchema), updateClinicServiceHandler);
+ 
+@@ -85,9 +218,42 @@ router.patch('/:id', authenticate, authorize('CLINIC', 'ADMIN'), validate(update
+  *     tags: [ClinicServices]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic service UUID
+  *     responses:
+- *       200: { description: Service deleted }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Clinic service deleted
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 message: { type: string }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Clinic service not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.delete('/:id', authenticate, authorize('CLINIC', 'ADMIN'), deleteClinicServiceHandler);
+ 
+diff --git a/src/modules/clinic-services/clinic-services.service.ts b/src/modules/clinic-services/clinic-services.service.ts
+index 7a68d4b..2d41607 100644
+--- a/src/modules/clinic-services/clinic-services.service.ts
++++ b/src/modules/clinic-services/clinic-services.service.ts
+@@ -40,16 +40,16 @@ export async function createClinicService(ownerId: string, data: CreateClinicSer
+   return prisma.clinicService.create({ data });
+ }
+ 
+-export async function updateClinicService(id: string, ownerId: string, data: UpdateClinicServiceInput) {
++export async function updateClinicService(id: string, ownerId: string, data: UpdateClinicServiceInput, role?: string) {
+   const service = await prisma.clinicService.findUnique({ where: { id }, include: { clinic: true } });
+   if (!service) throw new AppError('Clinic service not found', 404);
+-  if (service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
++  if (role !== 'ADMIN' && service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
+   return prisma.clinicService.update({ where: { id }, data });
+ }
+ 
+-export async function deleteClinicService(id: string, ownerId: string) {
++export async function deleteClinicService(id: string, ownerId: string, role?: string) {
+   const service = await prisma.clinicService.findUnique({ where: { id }, include: { clinic: true } });
+   if (!service) throw new AppError('Clinic service not found', 404);
+-  if (service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
++  if (role !== 'ADMIN' && service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
+   return prisma.clinicService.delete({ where: { id } });
+ }
+diff --git a/src/modules/clinics/clinics.controller.ts b/src/modules/clinics/clinics.controller.ts
+index 7751551..a7ffd7c 100644
+--- a/src/modules/clinics/clinics.controller.ts
++++ b/src/modules/clinics/clinics.controller.ts
+@@ -24,7 +24,7 @@ export async function createClinicHandler(req: Request, res: Response, next: Nex
+ 
+ export async function updateClinicHandler(req: Request, res: Response, next: NextFunction) {
+   try {
+-    const clinic = await clinicsService.updateClinic(req.params.id as string, req.user!.id, req.body);
++    const clinic = await clinicsService.updateClinic(req.params.id as string, req.user!.id, req.body, req.user!.role);
+     res.status(200).json({ success: true, data: clinic });
+   } catch (err) { next(err); }
+ }
+diff --git a/src/modules/clinics/clinics.routes.ts b/src/modules/clinics/clinics.routes.ts
+index 1ad7aab..5584d37 100644
+--- a/src/modules/clinics/clinics.routes.ts
++++ b/src/modules/clinics/clinics.routes.ts
+@@ -24,14 +24,32 @@ const router = Router();
+  *       - in: query
+  *         name: district
+  *         schema: { type: string }
++ *         description: Filter by district
+  *       - in: query
+  *         name: search
+  *         schema: { type: string }
++ *         description: Search by name
+  *       - in: query
+  *         name: treatmentId
+  *         schema: { type: string }
++ *         description: Filter by treatment offered
+  *     responses:
+- *       200: { description: List of clinics }
++ *       200:
++ *         description: List of verified clinics
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/ClinicResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/', getAllClinicsHandler);
+ 
+@@ -39,16 +57,34 @@ router.get('/', getAllClinicsHandler);
+  * @swagger
+  * /api/v1/clinics/{id}:
+  *   get:
+- *     summary: Get clinic by ID
++ *     summary: Get verified clinic by ID
+  *     tags: [Clinics]
+  *     parameters:
+  *       - in: path
+  *         name: id
+  *         required: true
+- *         schema: { type: string }
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic UUID
+  *     responses:
+- *       200: { description: Clinic detail }
+- *       404: { description: Not found }
++ *       200:
++ *         description: Clinic detail
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicResponse' }
++ *       404:
++ *         description: Clinic not found or not verified
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/:id', getClinicByIdHandler);
+ 
+@@ -60,11 +96,56 @@ router.get('/:id', getClinicByIdHandler);
+  *     tags: [Clinics]
+  *     security:
+  *       - bearerAuth: []
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [name, address, district]
++ *             properties:
++ *               name: { type: string }
++ *               description: { type: string }
++ *               address: { type: string }
++ *               district: { type: string }
++ *               sector: { type: string }
++ *               phoneNumber: { type: string }
++ *               email: { type: string, format: email }
+  *     responses:
+- *       201: { description: Clinic created }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
+- *       409: { description: Already owns a clinic }
++ *       201:
++ *         description: Clinic created successfully
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       409:
++ *         description: User already owns a clinic
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/', authenticate, authorize('CLINIC'), validate(createClinicSchema), createClinicHandler);
+ 
+@@ -72,14 +153,64 @@ router.post('/', authenticate, authorize('CLINIC'), validate(createClinicSchema)
+  * @swagger
+  * /api/v1/clinics/{id}:
+  *   patch:
+- *     summary: Update clinic (owner only)
++ *     summary: Update clinic (owner or admin)
+  *     tags: [Clinics]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic UUID
++ *     requestBody:
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             properties:
++ *               name: { type: string }
++ *               description: { type: string }
++ *               address: { type: string }
++ *               district: { type: string }
++ *               sector: { type: string }
++ *               phoneNumber: { type: string }
++ *               email: { type: string, format: email }
+  *     responses:
+- *       200: { description: Clinic updated }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Clinic updated successfully
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/ClinicResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Clinic not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/:id', authenticate, authorize('CLINIC', 'ADMIN'), validate(updateClinicSchema), updateClinicHandler);
+ 
+@@ -91,10 +222,42 @@ router.patch('/:id', authenticate, authorize('CLINIC', 'ADMIN'), validate(update
+  *     tags: [Clinics]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Clinic UUID
+  *     responses:
+- *       200: { description: Clinic deleted }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Clinic deleted successfully
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 message: { type: string }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Clinic not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.delete('/:id', authenticate, authorize('ADMIN'), deleteClinicHandler);
+ 
+diff --git a/src/modules/clinics/clinics.service.ts b/src/modules/clinics/clinics.service.ts
+index 28d5bf8..ed62d98 100644
+--- a/src/modules/clinics/clinics.service.ts
++++ b/src/modules/clinics/clinics.service.ts
+@@ -44,10 +44,10 @@ export async function createClinic(ownerId: string, data: CreateClinicInput) {
+   return prisma.clinic.create({ data: { ...data, ownerId } });
+ }
+ 
+-export async function updateClinic(id: string, ownerId: string, data: UpdateClinicInput) {
++export async function updateClinic(id: string, ownerId: string, data: UpdateClinicInput, role?: string) {
+   const clinic = await prisma.clinic.findUnique({ where: { id } });
+   if (!clinic) throw new AppError('Clinic not found', 404);
+-  if (clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
++  if (role !== 'ADMIN' && clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
+   return prisma.clinic.update({ where: { id }, data });
+ }
+ 
+diff --git a/src/modules/dentists/dentists.controller.ts b/src/modules/dentists/dentists.controller.ts
+index f124ad3..801a2b6 100644
+--- a/src/modules/dentists/dentists.controller.ts
++++ b/src/modules/dentists/dentists.controller.ts
+@@ -24,7 +24,7 @@ export async function createDentistHandler(req: Request, res: Response, next: Ne
+ 
+ export async function updateDentistHandler(req: Request, res: Response, next: NextFunction) {
+   try {
+-    const dentist = await dentistsService.updateDentist(req.params.id as string, req.user!.id, req.body);
++    const dentist = await dentistsService.updateDentist(req.params.id as string, req.user!.id, req.body, req.user!.role);
+     res.status(200).json({ success: true, data: dentist });
+   } catch (err) { next(err); }
+ }
+diff --git a/src/modules/dentists/dentists.routes.ts b/src/modules/dentists/dentists.routes.ts
+index 39f6e2e..feac728 100644
+--- a/src/modules/dentists/dentists.routes.ts
++++ b/src/modules/dentists/dentists.routes.ts
+@@ -24,11 +24,28 @@ const router = Router();
+  *       - in: query
+  *         name: clinicId
+  *         schema: { type: string }
++ *         description: Filter by clinic
+  *       - in: query
+  *         name: specialization
+  *         schema: { type: string }
++ *         description: Filter by specialization
+  *     responses:
+- *       200: { description: List of dentists }
++ *       200:
++ *         description: List of verified dentists
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/DentistResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/', getAllDentistsHandler);
+ 
+@@ -36,16 +53,34 @@ router.get('/', getAllDentistsHandler);
+  * @swagger
+  * /api/v1/dentists/{id}:
+  *   get:
+- *     summary: Get dentist by ID
++ *     summary: Get verified dentist by ID
+  *     tags: [Dentists]
+  *     parameters:
+  *       - in: path
+  *         name: id
+  *         required: true
+- *         schema: { type: string }
++ *         schema: { type: string, format: uuid }
++ *         description: Dentist UUID
+  *     responses:
+- *       200: { description: Dentist detail }
+- *       404: { description: Not found }
++ *       200:
++ *         description: Dentist detail
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/DentistResponse' }
++ *       404:
++ *         description: Dentist not found or not verified
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/:id', getDentistByIdHandler);
+ 
+@@ -57,11 +92,53 @@ router.get('/:id', getDentistByIdHandler);
+  *     tags: [Dentists]
+  *     security:
+  *       - bearerAuth: []
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [licenseNumber, specialization]
++ *             properties:
++ *               clinicId: { type: string, format: uuid }
++ *               licenseNumber: { type: string }
++ *               specialization: { type: string }
++ *               professionalBiography: { type: string }
+  *     responses:
+- *       201: { description: Profile created }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
+- *       409: { description: Profile already exists }
++ *       201:
++ *         description: Dentist profile created
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/DentistResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       409:
++ *         description: Dentist profile already exists
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/', authenticate, authorize('DENTIST'), validate(createDentistSchema), createDentistHandler);
+ 
+@@ -73,10 +150,57 @@ router.post('/', authenticate, authorize('DENTIST'), validate(createDentistSchem
+  *     tags: [Dentists]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Dentist UUID
++ *     requestBody:
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             properties:
++ *               clinicId: { type: string, format: uuid }
++ *               licenseNumber: { type: string }
++ *               specialization: { type: string }
++ *               professionalBiography: { type: string }
+  *     responses:
+- *       200: { description: Profile updated }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Dentist profile updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/DentistResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Dentist not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/:id', authenticate, authorize('DENTIST', 'ADMIN'), validate(updateDentistSchema), updateDentistHandler);
+ 
+@@ -88,9 +212,42 @@ router.patch('/:id', authenticate, authorize('DENTIST', 'ADMIN'), validate(updat
+  *     tags: [Dentists]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Dentist UUID
+  *     responses:
+- *       200: { description: Profile deleted }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Dentist profile deleted
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 message: { type: string }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Dentist not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.delete('/:id', authenticate, authorize('ADMIN'), deleteDentistHandler);
+ 
+diff --git a/src/modules/dentists/dentists.service.ts b/src/modules/dentists/dentists.service.ts
+index e068b2c..1aa126c 100644
+--- a/src/modules/dentists/dentists.service.ts
++++ b/src/modules/dentists/dentists.service.ts
+@@ -34,10 +34,10 @@ export async function createDentist(userId: string, data: CreateDentistInput) {
+   return prisma.dentist.create({ data: { ...data, userId } });
+ }
+ 
+-export async function updateDentist(id: string, userId: string, data: UpdateDentistInput) {
++export async function updateDentist(id: string, userId: string, data: UpdateDentistInput, role?: string) {
+   const dentist = await prisma.dentist.findUnique({ where: { id } });
+   if (!dentist) throw new AppError('Dentist not found', 404);
+-  if (dentist.userId !== userId) throw new AppError('Forbidden', 403);
++  if (role !== 'ADMIN' && dentist.userId !== userId) throw new AppError('Forbidden', 403);
+   return prisma.dentist.update({ where: { id }, data });
+ }
+ 
+diff --git a/src/modules/education-resources/education-resources.routes.ts b/src/modules/education-resources/education-resources.routes.ts
+index 1a560e5..799796b 100644
+--- a/src/modules/education-resources/education-resources.routes.ts
++++ b/src/modules/education-resources/education-resources.routes.ts
+@@ -24,11 +24,28 @@ const router = Router();
+  *       - in: query
+  *         name: language
+  *         schema: { type: string, enum: [ENGLISH, KINYARWANDA] }
++ *         description: Filter by language
+  *       - in: query
+  *         name: category
+  *         schema: { type: string }
++ *         description: Filter by category
+  *     responses:
+- *       200: { description: List of resources }
++ *       200:
++ *         description: List of published education resources
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/EducationResourceResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/', getAllResourcesHandler);
+ 
+@@ -36,11 +53,34 @@ router.get('/', getAllResourcesHandler);
+  * @swagger
+  * /api/v1/education-resources/{id}:
+  *   get:
+- *     summary: Get resource by ID
++ *     summary: Get education resource by ID
+  *     tags: [EducationResources]
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Resource UUID
+  *     responses:
+- *       200: { description: Resource detail }
+- *       404: { description: Not found }
++ *       200:
++ *         description: Education resource detail
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/EducationResourceResponse' }
++ *       404:
++ *         description: Resource not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/:id', getResourceByIdHandler);
+ 
+@@ -48,14 +88,52 @@ router.get('/:id', getResourceByIdHandler);
+  * @swagger
+  * /api/v1/education-resources:
+  *   post:
+- *     summary: Create resource (admin only)
++ *     summary: Create education resource (admin only)
+  *     tags: [EducationResources]
+  *     security:
+  *       - bearerAuth: []
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [title, content, language, category]
++ *             properties:
++ *               title: { type: string }
++ *               content: { type: string }
++ *               language: { type: string, enum: [ENGLISH, KINYARWANDA] }
++ *               category: { type: string }
+  *     responses:
+- *       201: { description: Resource created }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       201:
++ *         description: Education resource created
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/EducationResourceResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/', authenticate, authorize('ADMIN'), validate(createResourceSchema), createResourceHandler);
+ 
+@@ -63,13 +141,62 @@ router.post('/', authenticate, authorize('ADMIN'), validate(createResourceSchema
+  * @swagger
+  * /api/v1/education-resources/{id}:
+  *   patch:
+- *     summary: Update resource (admin only)
++ *     summary: Update education resource (admin only)
+  *     tags: [EducationResources]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Resource UUID
++ *     requestBody:
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             properties:
++ *               title: { type: string }
++ *               content: { type: string }
++ *               language: { type: string, enum: [ENGLISH, KINYARWANDA] }
++ *               category: { type: string }
++ *               published: { type: boolean }
+  *     responses:
+- *       200: { description: Resource updated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Education resource updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/EducationResourceResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Resource not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/:id', authenticate, authorize('ADMIN'), validate(updateResourceSchema), updateResourceHandler);
+ 
+@@ -77,13 +204,46 @@ router.patch('/:id', authenticate, authorize('ADMIN'), validate(updateResourceSc
+  * @swagger
+  * /api/v1/education-resources/{id}:
+  *   delete:
+- *     summary: Delete resource (admin only)
++ *     summary: Delete education resource (admin only)
+  *     tags: [EducationResources]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Resource UUID
+  *     responses:
+- *       200: { description: Resource deleted }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Education resource deleted
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 message: { type: string }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Resource not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.delete('/:id', authenticate, authorize('ADMIN'), deleteResourceHandler);
+ 
+diff --git a/src/modules/second-opinions/second-opinions.routes.ts b/src/modules/second-opinions/second-opinions.routes.ts
+index 208462b..48d4379 100644
+--- a/src/modules/second-opinions/second-opinions.routes.ts
++++ b/src/modules/second-opinions/second-opinions.routes.ts
+@@ -22,11 +22,48 @@ const router = Router();
+  *     tags: [SecondOpinions]
+  *     security:
+  *       - bearerAuth: []
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [dentistId, description, previousRecommendation]
++ *             properties:
++ *               dentistId: { type: string, format: uuid }
++ *               description: { type: string, minLength: 20 }
++ *               previousRecommendation: { type: string, minLength: 10 }
++ *               attachmentUrl: { type: string, format: uri }
+  *     responses:
+- *       201: { description: Request created }
+- *       400: { description: Dentist not verified }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       201:
++ *         description: Second opinion request created
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/SecondOpinionRequestResponse' }
++ *       400:
++ *         description: Validation error or dentist not verified
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/', authenticate, authorize('PATIENT'), validate(createRequestSchema), createRequestHandler);
+ 
+@@ -34,13 +71,37 @@ router.post('/', authenticate, authorize('PATIENT'), validate(createRequestSchem
+  * @swagger
+  * /api/v1/second-opinions/my-requests:
+  *   get:
+- *     summary: Get current patient's requests
++ *     summary: Get current patient's second opinion requests
+  *     tags: [SecondOpinions]
+  *     security:
+  *       - bearerAuth: []
+  *     responses:
+- *       200: { description: Patient requests }
+- *       401: { description: Not authenticated }
++ *       200:
++ *         description: List of patient's requests
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/SecondOpinionRequestResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/my-requests', authenticate, authorize('PATIENT'), getMyRequestsHandler);
+ 
+@@ -48,15 +109,46 @@ router.get('/my-requests', authenticate, authorize('PATIENT'), getMyRequestsHand
+  * @swagger
+  * /api/v1/second-opinions/{id}:
+  *   get:
+- *     summary: Get request by ID (patient, dentist, or admin)
++ *     summary: Get second opinion request by ID (patient, dentist, or admin)
+  *     tags: [SecondOpinions]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Request UUID
+  *     responses:
+- *       200: { description: Request detail }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
+- *       404: { description: Not found }
++ *       200:
++ *         description: Request detail
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/SecondOpinionRequestResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Request not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/:id', authenticate, authorize('PATIENT', 'DENTIST', 'ADMIN'), getRequestByIdHandler);
+ 
+@@ -64,14 +156,63 @@ router.get('/:id', authenticate, authorize('PATIENT', 'DENTIST', 'ADMIN'), getRe
+  * @swagger
+  * /api/v1/second-opinions/{id}/status:
+  *   patch:
+- *     summary: Update request status (dentist or admin)
++ *     summary: Update second opinion request status (assigned dentist or admin)
++ *     description: >
++ *       Dentists may only set status to IN_REVIEW or RESPONDED. Admins may additionally set CLOSED.
++ *       A dentist must be the assigned dentist on the request; otherwise 403 is returned.
+  *     tags: [SecondOpinions]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Request UUID
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [status]
++ *             properties:
++ *               status: { type: string, enum: [IN_REVIEW, RESPONDED, CLOSED] }
+  *     responses:
+- *       200: { description: Status updated }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Status updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/SecondOpinionRequestResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden ΓÇö dentist is not assigned to this request
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Request not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/:id/status', authenticate, authorize('DENTIST', 'ADMIN'), validate(updateStatusSchema), updateStatusHandler);
+ 
+@@ -79,14 +220,60 @@ router.patch('/:id/status', authenticate, authorize('DENTIST', 'ADMIN'), validat
+  * @swagger
+  * /api/v1/second-opinions/{id}/response:
+  *   post:
+- *     summary: Submit dentist response (assigned dentist only)
++ *     summary: Submit dentist response to a second opinion request (assigned dentist only)
+  *     tags: [SecondOpinions]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Request UUID
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [dentistResponse]
++ *             properties:
++ *               dentistResponse: { type: string, minLength: 20 }
+  *     responses:
+- *       200: { description: Response submitted }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Response submitted
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/SecondOpinionRequestResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden ΓÇö dentist is not assigned to this request
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Request not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/:id/response', authenticate, authorize('DENTIST'), validate(respondSchema), respondToRequestHandler);
+ 
+diff --git a/src/modules/treatments/treatments.routes.ts b/src/modules/treatments/treatments.routes.ts
+index f6253df..9dd9136 100644
+--- a/src/modules/treatments/treatments.routes.ts
++++ b/src/modules/treatments/treatments.routes.ts
+@@ -21,7 +21,22 @@ const router = Router();
+  *     summary: Get all published treatments
+  *     tags: [Treatments]
+  *     responses:
+- *       200: { description: List of treatments }
++ *       200:
++ *         description: List of published treatments
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data:
++ *                   type: array
++ *                   items: { $ref: '#/components/schemas/TreatmentResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/', getAllTreatmentsHandler);
+ 
+@@ -36,9 +51,27 @@ router.get('/', getAllTreatmentsHandler);
+  *         name: id
+  *         required: true
+  *         schema: { type: string }
++ *         description: Treatment UUID or slug
+  *     responses:
+- *       200: { description: Treatment detail }
+- *       404: { description: Not found }
++ *       200:
++ *         description: Treatment detail
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/TreatmentResponse' }
++ *       404:
++ *         description: Treatment not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.get('/:id', getTreatmentByIdHandler);
+ 
+@@ -50,10 +83,50 @@ router.get('/:id', getTreatmentByIdHandler);
+  *     tags: [Treatments]
+  *     security:
+  *       - bearerAuth: []
++ *     requestBody:
++ *       required: true
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             required: [name, description]
++ *             properties:
++ *               name: { type: string }
++ *               description: { type: string }
++ *               purpose: { type: string }
++ *               benefits: { type: string }
++ *               limitations: { type: string }
++ *               toothPreservationPotential: { type: boolean }
+  *     responses:
+- *       201: { description: Treatment created }
+- *       401: { description: Not authenticated }
+- *       403: { description: Forbidden }
++ *       201:
++ *         description: Treatment created
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/TreatmentResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.post('/', authenticate, authorize('ADMIN'), validate(createTreatmentSchema), createTreatmentHandler);
+ 
+@@ -65,9 +138,60 @@ router.post('/', authenticate, authorize('ADMIN'), validate(createTreatmentSchem
+  *     tags: [Treatments]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Treatment UUID
++ *     requestBody:
++ *       content:
++ *         application/json:
++ *           schema:
++ *             type: object
++ *             properties:
++ *               name: { type: string }
++ *               description: { type: string }
++ *               purpose: { type: string }
++ *               benefits: { type: string }
++ *               limitations: { type: string }
++ *               toothPreservationPotential: { type: boolean }
++ *               published: { type: boolean }
+  *     responses:
+- *       200: { description: Treatment updated }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Treatment updated
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 data: { $ref: '#/components/schemas/TreatmentResponse' }
++ *       400:
++ *         description: Validation error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Treatment not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.patch('/:id', authenticate, authorize('ADMIN'), validate(updateTreatmentSchema), updateTreatmentHandler);
+ 
+@@ -79,9 +203,42 @@ router.patch('/:id', authenticate, authorize('ADMIN'), validate(updateTreatmentS
+  *     tags: [Treatments]
+  *     security:
+  *       - bearerAuth: []
++ *     parameters:
++ *       - in: path
++ *         name: id
++ *         required: true
++ *         schema: { type: string, format: uuid }
++ *         description: Treatment UUID
+  *     responses:
+- *       200: { description: Treatment deleted }
+- *       403: { description: Forbidden }
++ *       200:
++ *         description: Treatment deleted
++ *         content:
++ *           application/json:
++ *             schema:
++ *               type: object
++ *               properties:
++ *                 success: { type: boolean }
++ *                 message: { type: string }
++ *       401:
++ *         description: Not authenticated
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       403:
++ *         description: Forbidden
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       404:
++ *         description: Treatment not found
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
++ *       500:
++ *         description: Internal server error
++ *         content:
++ *           application/json:
++ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+  */
+ router.delete('/:id', authenticate, authorize('ADMIN'), deleteTreatmentHandler);
+ 

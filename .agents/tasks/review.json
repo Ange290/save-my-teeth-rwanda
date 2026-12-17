@@ -1,0 +1,13 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": 1,
+      "label": "Admin cannot update or delete clinic services",
+      "severity": "blocking",
+      "description": "updateClinicService and deleteClinicService in clinic-services.service.ts check service.clinic.ownerId !== ownerId with no role bypass. The routes PATCH /clinic-services/:id and DELETE /clinic-services/:id permit CLINIC and ADMIN via authorize(), but no role parameter is passed from the controller to the service. An admin's user ID will never match the clinic's ownerId, so every admin attempt returns 403. This is the same pattern fixed in clinics and dentists but was not carried through to clinic-services.",
+      "action": "Add a role?: string parameter to updateClinicService and deleteClinicService, skip the ownership check when role === 'ADMIN', and pass req.user!.role from the controller — matching the pattern applied to updateClinic and updateDentist in this commit."
+    }
+  ],
+  "reviewDoc": "d:\\Code\\save-my-teeth-backend\\.agents\\tasks\\review.md"
+}

@@ -28,6 +28,6 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     res.status(err.statusCode).json({ success: false, error: err.message });
     return;
   }
-  console.error(err);
+  console.error('Unhandled error:', err);
   res.status(500).json({ success: false, error: 'Internal server error' });
 }
