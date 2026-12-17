@@ -25,14 +25,14 @@ export async function createClinicServiceHandler(req: Request, res: Response, ne
 
 export async function updateClinicServiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const service = await clinicServicesService.updateClinicService(req.params.id as string, req.user!.id, req.body);
+    const service = await clinicServicesService.updateClinicService(req.params.id as string, req.user!.id, req.body, req.user!.role);
     res.status(200).json({ success: true, data: service, meta: { priceDisclaimer: PRICE_DISCLAIMER } });
   } catch (err) { next(err); }
 }
 
 export async function deleteClinicServiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    await clinicServicesService.deleteClinicService(req.params.id as string, req.user!.id);
+    await clinicServicesService.deleteClinicService(req.params.id as string, req.user!.id, req.user!.role);
     res.status(200).json({ success: true, data: null, message: 'Service deleted' });
   } catch (err) { next(err); }
 }

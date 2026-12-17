@@ -40,16 +40,16 @@ export async function createClinicService(ownerId: string, data: CreateClinicSer
   return prisma.clinicService.create({ data });
 }
 
-export async function updateClinicService(id: string, ownerId: string, data: UpdateClinicServiceInput) {
+export async function updateClinicService(id: string, ownerId: string, data: UpdateClinicServiceInput, role?: string) {
   const service = await prisma.clinicService.findUnique({ where: { id }, include: { clinic: true } });
   if (!service) throw new AppError('Clinic service not found', 404);
-  if (service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
+  if (role !== 'ADMIN' && service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
   return prisma.clinicService.update({ where: { id }, data });
 }
 
-export async function deleteClinicService(id: string, ownerId: string) {
+export async function deleteClinicService(id: string, ownerId: string, role?: string) {
   const service = await prisma.clinicService.findUnique({ where: { id }, include: { clinic: true } });
   if (!service) throw new AppError('Clinic service not found', 404);
-  if (service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
+  if (role !== 'ADMIN' && service.clinic.ownerId !== ownerId) throw new AppError('Forbidden', 403);
   return prisma.clinicService.delete({ where: { id } });
 }
