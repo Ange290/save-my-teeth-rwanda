@@ -24,11 +24,28 @@ const router = Router();
  *       - in: query
  *         name: clinicId
  *         schema: { type: string }
+ *         description: Filter by clinic
  *       - in: query
  *         name: specialization
  *         schema: { type: string }
+ *         description: Filter by specialization
  *     responses:
- *       200: { description: List of dentists }
+ *       200:
+ *         description: List of verified dentists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data:
+ *                   type: array
+ *                   items: { $ref: '#/components/schemas/DentistResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.get('/', getAllDentistsHandler);
 
@@ -36,16 +53,34 @@ router.get('/', getAllDentistsHandler);
  * @swagger
  * /api/v1/dentists/{id}:
  *   get:
- *     summary: Get dentist by ID
+ *     summary: Get verified dentist by ID
  *     tags: [Dentists]
  *     parameters:
  *       - in: path
  *         name: id
  *         required: true
- *         schema: { type: string }
+ *         schema: { type: string, format: uuid }
+ *         description: Dentist UUID
  *     responses:
- *       200: { description: Dentist detail }
- *       404: { description: Not found }
+ *       200:
+ *         description: Dentist detail
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data: { $ref: '#/components/schemas/DentistResponse' }
+ *       404:
+ *         description: Dentist not found or not verified
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.get('/:id', getDentistByIdHandler);
 
@@ -57,11 +92,53 @@ router.get('/:id', getDentistByIdHandler);
  *     tags: [Dentists]
  *     security:
  *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [licenseNumber, specialization]
+ *             properties:
+ *               clinicId: { type: string, format: uuid }
+ *               licenseNumber: { type: string }
+ *               specialization: { type: string }
+ *               professionalBiography: { type: string }
  *     responses:
- *       201: { description: Profile created }
- *       401: { description: Not authenticated }
- *       403: { description: Forbidden }
- *       409: { description: Profile already exists }
+ *       201:
+ *         description: Dentist profile created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data: { $ref: '#/components/schemas/DentistResponse' }
+ *       400:
+ *         description: Validation error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       409:
+ *         description: Dentist profile already exists
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.post('/', authenticate, authorize('DENTIST'), validate(createDentistSchema), createDentistHandler);
 
@@ -73,10 +150,57 @@ router.post('/', authenticate, authorize('DENTIST'), validate(createDentistSchem
  *     tags: [Dentists]
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *         description: Dentist UUID
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               clinicId: { type: string, format: uuid }
+ *               licenseNumber: { type: string }
+ *               specialization: { type: string }
+ *               professionalBiography: { type: string }
  *     responses:
- *       200: { description: Profile updated }
- *       401: { description: Not authenticated }
- *       403: { description: Forbidden }
+ *       200:
+ *         description: Dentist profile updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data: { $ref: '#/components/schemas/DentistResponse' }
+ *       400:
+ *         description: Validation error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       404:
+ *         description: Dentist not found
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.patch('/:id', authenticate, authorize('DENTIST', 'ADMIN'), validate(updateDentistSchema), updateDentistHandler);
 
@@ -88,9 +212,42 @@ router.patch('/:id', authenticate, authorize('DENTIST', 'ADMIN'), validate(updat
  *     tags: [Dentists]
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *         description: Dentist UUID
  *     responses:
- *       200: { description: Profile deleted }
- *       403: { description: Forbidden }
+ *       200:
+ *         description: Dentist profile deleted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 message: { type: string }
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Forbidden
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       404:
+ *         description: Dentist not found
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.delete('/:id', authenticate, authorize('ADMIN'), deleteDentistHandler);
 

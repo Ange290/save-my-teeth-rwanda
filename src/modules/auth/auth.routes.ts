@@ -33,9 +33,34 @@ const router = Router();
  *               phoneNumber: { type: string }
  *               role: { type: string, enum: [PATIENT, DENTIST, CLINIC] }
  *     responses:
- *       201: { description: User registered }
- *       400: { description: Validation error }
- *       409: { description: Email already in use }
+ *       201:
+ *         description: User registered successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     user: { $ref: '#/components/schemas/UserResponse' }
+ *                     token: { type: string }
+ *       400:
+ *         description: Validation error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       409:
+ *         description: Email already in use
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.post('/register', validate(registerSchema), registerHandler);
 
@@ -56,9 +81,34 @@ router.post('/register', validate(registerSchema), registerHandler);
  *               email: { type: string, format: email }
  *               password: { type: string }
  *     responses:
- *       200: { description: Login successful, returns token }
- *       401: { description: Invalid credentials }
- *       403: { description: Account inactive }
+ *       200:
+ *         description: Login successful, returns JWT token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     user: { $ref: '#/components/schemas/UserResponse' }
+ *                     token: { type: string }
+ *       401:
+ *         description: Invalid credentials
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       403:
+ *         description: Account inactive
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.post('/login', validate(loginSchema), loginHandler);
 
@@ -71,8 +121,25 @@ router.post('/login', validate(loginSchema), loginHandler);
  *     security:
  *       - bearerAuth: []
  *     responses:
- *       200: { description: Current user }
- *       401: { description: Not authenticated }
+ *       200:
+ *         description: Current user profile
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data: { $ref: '#/components/schemas/UserResponse' }
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.get('/me', authenticate, getMeHandler);
 
@@ -93,8 +160,30 @@ router.get('/me', authenticate, getMeHandler);
  *               fullName: { type: string }
  *               phoneNumber: { type: string }
  *     responses:
- *       200: { description: Updated user }
- *       401: { description: Not authenticated }
+ *       200:
+ *         description: Updated user profile
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 data: { $ref: '#/components/schemas/UserResponse' }
+ *       400:
+ *         description: Validation error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ErrorResponse' }
  */
 router.patch('/me', authenticate, validate(updateProfileSchema), updateMeHandler);
 
